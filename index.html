@@ -165,17 +165,10 @@ void main(){vec4 q=uIVP*vec4(v,1.,1.);vec3 d=normalize(q.xyz/q.w-uEye);float y=m
  if(uNight>0.&&d.y>0.){vec2 g=d.xz/(d.y+.35)*140.;float st=step(.9965,h(floor(g)));c+=st*uNight*smoothstep(0.,.25,d.y)*(.6+.4*sin(uT*2.+h(floor(g))*40.));}
  if(d.y>0.){vec2 p=d.xz/(d.y+.18)*1.6+uT*.008;float cl=smoothstep(1.02-uCloud,1.35-uCloud*.6,fbm(p)+.25*fbm(p*3.));c=mix(c,mix(uHor,vec3(1.),.55-uNight*.4),cl*smoothstep(0.,.18,d.y)*.9);}
  o=vec4(c,1.);}`);
-const water=prog(`layout(location=0)in vec3 aP;uniform mat4 uVP;uniform float uT;out vec3 vW;out float vD;
-void main(){vec3 p=vec3(aP.x,0.,aP.z);vD=-aP.y;p.y+=sin(p.x*.13+uT)*.12+cos(p.z*.17+uT*.8)*.1;vW=p;gl_Position=uVP*vec4(p,1.);}`,
-`in vec3 vW;in float vD;uniform vec3 uEye,uSun,uSunC,uTop,uHor,uFogC;uniform vec2 uFog;uniform float uT;out vec4 o;`+NOISE+`
-void main(){vec2 p=vW.xz;float e=.4;
- #define W(q) (nz(q*.22+vec2(uT*.25,uT*.11))+.5*nz(q*.7-vec2(uT*.4,-uT*.2)))
- float a=W(p);vec3 N=normalize(vec3((a-W((p+vec2(e,0))))*1.1,1.,(a-W((p+vec2(0,e))))*1.1));
- vec3 V=normalize(uEye-vW);float fr=pow(1.-max(dot(N,V),0.),3.);vec3 R=reflect(-V,N);
- vec3 deep=mix(vec3(.02,.18,.30),vec3(.12,.55,.58),smoothstep(5.,0.,vD))*(.35+.65*uHor.b);
- vec3 c=mix(deep,mix(uHor,uTop,max(R.y,0.)),.2+.7*fr);c+=uSunC*pow(max(dot(R,uSun),0.),220.)*1.4;
- float foam=smoothstep(1.3,.1,vD)*smoothstep(.45,.75,nz(p*1.1+uT*.5)+.3*sin(vD*9.-uT*2.));c=mix(c,vec3(.92),foam);
- float al=mix(.55,.93,smoothstep(0.,3.,vD));float f=smoothstep(uFog.x,uFog.y,distance(vW,uEye));o=vec4(mix(c,uFogC,f),mix(al,1.,f));}`);
+const water=prog(`layout(location=0)in vec3 aP;uniform mat4 uVP;out vec3 vW;out float vD;
+void main(){vec3 p=vec3(aP.x,0.,aP.z);vD=max(-aP.y,0.);vW=p;gl_Position=uVP*vec4(p,1.);}`,
+`in vec3 vW;in float vD;uniform vec3 uEye,uFogC;uniform vec2 uFog;out vec4 o;
+void main(){float depth=clamp(vD/5.,0.,1.);vec3 c=mix(vec3(.18,.55,.61),vec3(.025,.16,.3),depth);float f=smoothstep(uFog.x,uFog.y,distance(vW,uEye));o=vec4(mix(c,uFogC,f),.9);}`);
 const part=prog(`layout(location=0)in vec3 aP;layout(location=1)in vec3 aN;layout(location=2)in vec4 aC;uniform mat4 uVP;uniform float uH;out vec4 vC;
 void main(){vC=aC;gl_Position=uVP*vec4(aP,1.);gl_PointSize=clamp(aN.x*uH/gl_Position.w,1.,256.);}`,
 `in vec4 vC;out vec4 o;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.25,d)*vC.a;if(a<.01)discard;o=vec4(vC.rgb,a);}`);
@@ -211,7 +204,7 @@ function render(S){resize();const{env,eye,target,focus}=S;
  const u=main.u;gl.useProgram(main.p);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uLVP,false,LVP);gl.uniform3fv(u.uSun,sun);gl.uniform3fv(u.uSunC,env.sunC);gl.uniform3fv(u.uSkyC,env.amb);gl.uniform3fv(u.uGndC,env.gnd);gl.uniform3fv(u.uFogC,env.hor);gl.uniform3fv(u.uEye,eye);gl.uniform2fv(u.uFog,env.fog);gl.uniform1f(u.uT,S.t);gl.uniform1f(u.uCull,0);gl.uniform3fv(u.uFocus,focus);gl.uniform1f(u.uShadowOn,quality>0?1:0);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shTex);gl.uniform1i(u.uSh,0);attr();
  drawNode(S.root,I,main,false);drawInst(S.inst,main);
- if(waterMesh){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);const w=water.u;gl.useProgram(water.p);gl.uniformMatrix4fv(w.uVP,false,VP);gl.uniform3fv(w.uEye,eye);gl.uniform3fv(w.uSun,sun);gl.uniform3fv(w.uSunC,env.sunC);gl.uniform3fv(w.uTop,env.top);gl.uniform3fv(w.uHor,env.hor);gl.uniform3fv(w.uFogC,env.hor);gl.uniform2fv(w.uFog,env.fog);gl.uniform1f(w.uT,S.t);gl.bindVertexArray(waterMesh.vao);gl.drawElements(gl.TRIANGLES,waterMesh.n,gl.UNSIGNED_INT,0)}
+ if(waterMesh){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);const w=water.u;gl.useProgram(water.p);gl.uniformMatrix4fv(w.uVP,false,VP);gl.uniform3fv(w.uEye,eye);gl.uniform3fv(w.uFogC,env.hor);gl.uniform2fv(w.uFog,env.fog);gl.bindVertexArray(waterMesh.vao);gl.drawElements(gl.TRIANGLES,waterMesh.n,gl.UNSIGNED_INT,0)}
  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(main.p);gl.depthMask(false);attr();drawNode(S.root,I,main,true);
  const n=Math.min(4096,S.particles.length/11);if(n){gl.useProgram(part.p);gl.uniformMatrix4fv(part.u.uVP,false,VP);gl.uniform1f(part.u.uH,cv.height*.9);gl.bindVertexArray(pvao);gl.bindBuffer(gl.ARRAY_BUFFER,pbuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array(S.particles.slice(0,n*11)));gl.drawArrays(gl.POINTS,0,n)}
  gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null)}
@@ -269,7 +262,7 @@ function buildTerrain(){const N=300,step=HALF*2/N,V=N+1,data=new Float32Array(V*
   const slope=Math.hypot(a,b)/(2*step),c=groundColor(x,z,h,slope);data.set([x,h,z,a/l,2*step/l,b/l,c[0],c[1],c[2],0,0],(j*V+i)*11)}
  let k=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*V+i;idx.set([a,a+V,a+1,a+1,a+V,a+V+1],k);k+=6}
  const terrain=R.mesh(data,idx);
- // water grid: y stores terrain height for foam
+ // Water depth varies the static surface color near shore.
  const W=200,WH=520,ws=WH*2/W,wv=W+1,wd=new Float32Array(wv*wv*11),wi=new Uint32Array(W*W*6);
  for(let j=0;j<wv;j++)for(let i=0;i<wv;i++){const x=-WH+i*ws,z=-WH+j*ws;wd.set([x,Math.abs(x)<HALF&&Math.abs(z)<HALF?rawH(x,z):-9,z],(j*wv+i)*11)}
  k=0;for(let j=0;j<W;j++)for(let i=0;i<W;i++){const a=j*wv+i;wi.set([a,a+wv,a+1,a+1,a+wv,a+wv+1],k);k+=6}
@@ -1057,7 +1050,7 @@ function updateWalk(dt){const inp=mode==='walk'?moveInput():null;let moving=fals
  if(inp){const[ix,iy]=inp,water=gy(hero.x,hero.z)<.05,v=(water?14:G.abil.sprint?12:9)*dt,dx=(ix*Math.cos(yaw)+iy*Math.sin(yaw))*v,dz=(-ix*Math.sin(yaw)+iy*Math.cos(yaw))*v;
   if(tryMove(hero.x,hero.z,hero.x+dx,hero.z))hero.x+=dx;if(tryMove(hero.x,hero.z,hero.x,hero.z+dz))hero.z+=dz;const want=Math.atan2(dx,dz);let d=want-hero.ry;d=Math.atan2(Math.sin(d),Math.cos(d));hero.ry+=d*Math.min(1,dt*14);moving=true;
   if(!water&&Math.random()<dt*8)emit(hero.x,hero.y+.15,hero.z,hero.z<-90?0xffffff:0xd8c8a0,1,{speed:1,life:.45,size:.5,a:.5})}
- const h=gy(hero.x,hero.z),onWater=h<.05;hero.y=onWater?.45:h;skiff.on=onWater&&hero.on;if(skiff.on){skiff.at(hero.x,.15+Math.sin(T*2)*.08,hero.z);skiff.ry=hero.ry;if(moving)emit(hero.x-Math.sin(hero.ry)*2,.3,hero.z-Math.cos(hero.ry)*2,0xffffff,2,{speed:2,g:4,life:.5})}
+ const h=gy(hero.x,hero.z),onWater=h<.05;hero.y=onWater?.45:h;skiff.on=onWater&&hero.on;if(skiff.on){skiff.at(hero.x,.15,hero.z);skiff.ry=hero.ry}
  hero.anim(T,moving&&!onWater);
  if(partner){const dx=hero.x-partner.x,dz=hero.z-partner.z,d=Math.hypot(dx,dz);let pm=false;if(d>60){partner.x=hero.x;partner.z=hero.z}else if(d>3){const k=Math.min(1,dt*(d-2.5)*1.2);partner.x+=dx*k;partner.z+=dz*k;partner.ry=Math.atan2(dx,dz);pm=true}partner.y=Math.max(.3,gy(partner.x,partner.z));partner.anim(T,pm)}}
 function interactions(){const list=[];const near=(x,z,r)=>Math.hypot(hero.x-x,hero.z-z)<r;const m=cur();
