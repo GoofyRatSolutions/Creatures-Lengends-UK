@@ -1093,7 +1093,7 @@ function draw(dt){let want,at;
  const k=camSnap?1:Math.min(1,dt*(Battle.on?4:8));camSnap=false;eye=mixc(eye,want,k);look=mixc(look,at,k);
  shake=Math.max(0,shake-dt);const s=shake>0?Math.min(shake,.5):0,env=environment(T);
  marker.kids[0].mesh&&(marker.kids[0].alpha=.28);
- R.render({root,inst:INST,env,eye:[eye[0]+(Math.random()-.5)*s,eye[1]+(Math.random()-.5)*s,eye[2]],target:look,focus:camFocus,t:T,particles:particleData(dt,T,env)})}
+ R.render({root,inst:INST,env,eye:[eye[0]+(Math.random()-.5)*s,eye[1]+(Math.random()-.5)*s,eye[2]],target:look,focus:camFocus,t:T,particles:particleData(dt,T,env),ripple:Rip})}
 mapImg=makeMap();R.quality=1;title();requestAnimationFrame(frame);
 </script>
 
